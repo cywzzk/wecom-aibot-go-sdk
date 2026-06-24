@@ -6,6 +6,7 @@ import "github.com/cywzzk/wecom-aibot-go-sdk/internal/types"
 type (
 	Frame          = types.Frame
 	WsFrameHeaders = types.WsFrameHeaders
+	CallbackMeta   = types.CallbackMeta
 
 	MsgType   = types.MsgType
 	From      = types.From
@@ -13,6 +14,7 @@ type (
 	MsgImage  = types.MsgImage
 	MsgVoice  = types.MsgVoice
 	MsgFile   = types.MsgFile
+	MsgVideo  = types.MsgVideo
 	MsgMixed  = types.MsgMixed
 	MixedItem = types.MixedItem
 
@@ -20,6 +22,7 @@ type (
 	EventEnterChat    = types.EventEnterChat
 	EventTemplateCard = types.EventTemplateCard
 	EventFeedback     = types.EventFeedback
+	EventDisconnected = types.EventDisconnected
 
 	TemplateCardType = types.TemplateCardType
 	TemplateCard     = types.TemplateCard
@@ -33,6 +36,7 @@ const (
 	MsgTypeImage = types.MsgTypeImage
 	MsgTypeVoice = types.MsgTypeVoice
 	MsgTypeFile  = types.MsgTypeFile
+	MsgTypeVideo = types.MsgTypeVideo
 	MsgTypeMixed = types.MsgTypeMixed
 )
 
@@ -41,6 +45,7 @@ const (
 	EventTypeEnterChat    = types.EventTypeEnterChat
 	EventTypeTemplateCard = types.EventTypeTemplateCard
 	EventTypeFeedback     = types.EventTypeFeedback
+	EventTypeDisconnected = types.EventTypeDisconnected
 )
 
 // 模板卡片类型常量。

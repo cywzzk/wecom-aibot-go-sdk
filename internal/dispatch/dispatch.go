@@ -13,6 +13,7 @@ type Handlers struct {
 	OnImage func(frame types.Frame, msg *types.MsgImage)
 	OnVoice func(frame types.Frame, msg *types.MsgVoice)
 	OnFile  func(frame types.Frame, msg *types.MsgFile)
+	OnVideo func(frame types.Frame, msg *types.MsgVideo)
 	OnMixed func(frame types.Frame, msg *types.MsgMixed)
 
 	OnMessage func(frame types.Frame, raw []byte)
@@ -20,6 +21,7 @@ type Handlers struct {
 	OnEnterChat    func(frame types.Frame, evt *types.EventEnterChat)
 	OnTemplateCard func(frame types.Frame, evt *types.EventTemplateCard)
 	OnFeedback     func(frame types.Frame, evt *types.EventFeedback)
+	OnDisconnected func(frame types.Frame, evt *types.EventDisconnected)
 	OnEvent        func(frame types.Frame, raw []byte)
 }
 
@@ -42,7 +44,16 @@ type msgBody struct {
 	Image   json.RawMessage `json:"image"`
 	Voice   json.RawMessage `json:"voice"`
 	File    json.RawMessage `json:"file"`
+	Video   json.RawMessage `json:"video"`
 	Mixed   json.RawMessage `json:"mixed"`
+}
+
+// parseMeta 从回调 body 顶层解析公共元信息，挂到 frame.Meta 上。
+func parseMeta(frame *types.Frame) {
+	var meta types.CallbackMeta
+	if err := json.Unmarshal(frame.Body, &meta); err == nil {
+		frame.Meta = &meta
+	}
 }
 
 // Dispatch 处理一个收到的帧并触发相应回调。
@@ -51,6 +62,8 @@ func (d *Dispatcher) Dispatch(frame types.Frame) {
 		d.log.Warn("Received invalid message format: empty body")
 		return
 	}
+
+	parseMeta(&frame)
 
 	if frame.Cmd == types.CmdEventCallback {
 		d.dispatchEvent(frame)
@@ -99,6 +112,12 @@ func (d *Dispatcher) dispatchMessage(frame types.Frame) {
 			_ = json.Unmarshal(body.File, msg)
 			d.H.OnFile(frame, msg)
 		}
+	case types.MsgTypeVideo:
+		if d.H.OnVideo != nil {
+			msg := &types.MsgVideo{From: body.From}
+			_ = json.Unmarshal(body.Video, msg)
+			d.H.OnVideo(frame, msg)
+		}
 	case types.MsgTypeMixed:
 		if d.H.OnMixed != nil {
 			msg := &types.MsgMixed{From: body.From}
@@ -139,6 +158,12 @@ func (d *Dispatcher) dispatchEvent(frame types.Frame) {
 			evt := &types.EventFeedback{}
 			_ = json.Unmarshal(rawEvent, evt)
 			d.H.OnFeedback(frame, evt)
+		}
+	case types.EventTypeDisconnected:
+		if d.H.OnDisconnected != nil {
+			evt := &types.EventDisconnected{}
+			_ = json.Unmarshal(rawEvent, evt)
+			d.H.OnDisconnected(frame, evt)
 		}
 	default:
 		d.log.Debug("Received unhandled event type: " + string(eventType))

@@ -8,6 +8,7 @@ const (
 	MsgTypeImage MsgType = "image"
 	MsgTypeVoice MsgType = "voice"
 	MsgTypeFile  MsgType = "file"
+	MsgTypeVideo MsgType = "video"
 	MsgTypeMixed MsgType = "mixed"
 )
 
@@ -41,6 +42,13 @@ type MsgFile struct {
 	URL    string `json:"url"`
 	AesKey string `json:"aeskey"`
 	MD5    string `json:"md5,omitempty"`
+	From   From   `json:"-"`
+}
+
+// MsgVideo 视频消息。对应 body.video，仅单聊支持。
+type MsgVideo struct {
+	URL    string `json:"url"`
+	AesKey string `json:"aeskey"`
 	From   From   `json:"-"`
 }
 

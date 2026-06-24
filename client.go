@@ -98,6 +98,11 @@ func (c *Client) OnFile(fn func(frame *Frame, msg *MsgFile)) {
 	c.dispatcher.H.OnFile = func(f types.Frame, m *types.MsgFile) { fn(&f, m) }
 }
 
+// OnVideo 注册视频消息处理器（仅单聊）。
+func (c *Client) OnVideo(fn func(frame *Frame, msg *MsgVideo)) {
+	c.dispatcher.H.OnVideo = func(f types.Frame, m *types.MsgVideo) { fn(&f, m) }
+}
+
 // OnMixed 注册图文混排消息处理器。
 func (c *Client) OnMixed(fn func(frame *Frame, msg *MsgMixed)) {
 	c.dispatcher.H.OnMixed = func(f types.Frame, m *types.MsgMixed) { fn(&f, m) }
@@ -123,6 +128,12 @@ func (c *Client) OnTemplateCardEvent(fn func(frame *Frame, evt *EventTemplateCar
 // OnFeedbackEvent 注册用户反馈事件处理器。
 func (c *Client) OnFeedbackEvent(fn func(frame *Frame, evt *EventFeedback)) {
 	c.dispatcher.H.OnFeedback = func(f types.Frame, e *types.EventFeedback) { fn(&f, e) }
+}
+
+// OnDisconnectedEvent 注册被动下线事件处理器。收到该事件意味着本连接已被新连接顶替，
+// SDK 已自动抑制重连，业务侧可在此做清理或告警。
+func (c *Client) OnDisconnectedEvent(fn func(frame *Frame, evt *EventDisconnected)) {
+	c.dispatcher.H.OnDisconnected = func(f types.Frame, e *types.EventDisconnected) { fn(&f, e) }
 }
 
 // OnEvent 注册通配事件处理器，raw 为原始 body JSON。

@@ -29,10 +29,11 @@
 - **自动认证** — 连接建立后自动发送认证帧（bot_id + secret）
 - **心跳保活** — 自动维护心跳，连续未收到 ack 时自动判定连接异常
 - **断线重连** — 指数退避重连策略（1s → 2s → 4s → ... → 30s 上限），支持自定义最大重连次数
-- **类型化消息分发** — 自动反序列化为类型安全的结构体并按类型分发（OnText / OnImage / OnMixed / OnVoice / OnFile）
+- **类型化消息分发** — 自动反序列化为类型安全的结构体并按类型分发（OnText / OnImage / OnVoice / OnFile / OnVideo / OnMixed）
 - **流式回复** — 内置流式回复方法，支持 Markdown 和图文混排，使用函数式选项控制行为
 - **模板卡片** — 支持回复模板卡片消息、流式+卡片组合回复、更新卡片
 - **主动推送** — 支持向指定会话主动发送 Markdown 或模板卡片消息，无需依赖回调帧
+- **临时素材上传** — 分片上传 image/voice/video/file 临时素材，自动 init/chunk/finish 返回 media_id
 - **事件回调** — 支持进入会话、模板卡片按钮点击、用户反馈等事件
 - **串行回复队列** — 同一 req_id 的回复消息串行发送，自动等待回执
 - **文件下载解密** — 内置 AES-256-CBC 文件解密，每个图片/文件消息自带独立的 aeskey
@@ -137,11 +138,15 @@ client.OnText(func(frame *Frame, msg *MsgText))
 client.OnImage(func(frame *Frame, msg *MsgImage))
 client.OnVoice(func(frame *Frame, msg *MsgVoice))
 client.OnFile(func(frame *Frame, msg *MsgFile))
+client.OnVideo(func(frame *Frame, msg *MsgVideo))
 client.OnMixed(func(frame *Frame, msg *MsgMixed))
 
 // 通配处理器（原始字节）
 client.OnMessage(func(frame *Frame, raw []byte))
 ```
+
+> 所有回调的 `frame.Meta`（`*CallbackMeta`，可能为 nil）携带 body 顶层元信息：
+> `MsgID`（排重用）、`AiBotID`、`ChatID`（仅群聊）、`ChatType`（single/group）、`CreateTime`。
 
 #### 事件处理器注册
 
@@ -149,10 +154,13 @@ client.OnMessage(func(frame *Frame, raw []byte))
 client.OnEnterChat(func(frame *Frame, evt *EventEnterChat))
 client.OnTemplateCardEvent(func(frame *Frame, evt *EventTemplateCard))
 client.OnFeedbackEvent(func(frame *Frame, evt *EventFeedback))
+client.OnDisconnectedEvent(func(frame *Frame, evt *EventDisconnected))
 
 // 通配处理器（原始字节）
 client.OnEvent(func(frame *Frame, raw []byte))
 ```
+
+> 收到 `disconnected_event` 表示本连接已被新连接顶替，SDK 会自动抑制重连（避免与新连接互踢）。
 
 #### 连接生命周期回调
 
@@ -174,7 +182,9 @@ client.OnError(func(err error))
 | `ReplyTemplateCard(frame, card TemplateCard, feedback *Feedback) error` | 回复模板卡片消息 |
 | `ReplyStreamWithCard(frame, streamID, content string, opts ...StreamOption) error` | 流式消息 + 模板卡片组合回复 |
 | `UpdateTemplateCard(frame, card TemplateCard, userIds []string) error` | 更新模板卡片（需在 template_card_event 后 5s 内调用） |
-| `SendMessage(chatID string, body map[string]any) error` | 主动发送消息，无需依赖回调帧 |
+| `SendMessage(chatID string, body map[string]any) error` | 主动发送消息（兼容模式，不指定 chat_type） |
+| `SendMessageTo(chatID string, chatType ChatType, body map[string]any) error` | 主动发送消息并指定会话类型（单聊/群聊） |
+| `UploadMedia(mediaType MediaType, filename string, data []byte) (string, error)` | 分片上传临时素材，返回 media_id（自动 init/chunk/finish） |
 | `DownloadFile(url, aesKey string) ([]byte, string, error)` | 下载文件并使用 AES 密钥解密 |
 
 ### `ReplyBody` 结构体
@@ -197,8 +207,8 @@ wecomaibot.WithFinish(true)
 items := []wecomaibot.MixedItem{...}
 wecomaibot.WithMsgItem(items...)
 
-// 设置反馈信息（首次回复时设置）
-wecomaibot.WithFeedback(&wecomaibot.Feedback{MsgFeedbackType: "8", FromUserID: "userid"})
+// 设置反馈标识（首次回复时设置，用户反馈会触发 feedback_event 回调）
+wecomaibot.WithFeedback(&wecomaibot.Feedback{ID: "FEEDBACKID"})
 
 // 设置模板卡片（ReplyStreamWithCard 使用）
 wecomaibot.WithTemplateCard(&card)
@@ -214,7 +224,7 @@ func (c *Client) ReplyStreamWithCard(frame *Frame, streamID, content string, opt
 
 - `WithFinish(true)` — 标记流式结束
 - `WithMsgItem(items...)` — 附带图文混排内容
-- `WithFeedback(&Feedback{...})` — 设置流式反馈
+- `WithFeedback(&Feedback{ID: "..."})` — 设置流式反馈标识
 - `WithTemplateCard(&card)` — 设置模板卡片内容（同一消息只能回复一次）
 
 ### `SendMessage` 详细说明
@@ -238,7 +248,35 @@ client.SendMessage("userid_or_chatid", map[string]any{
         "main_title": map[string]any{"title": "通知"},
     },
 })
+
+// 指定会话类型（单聊填 userid，群聊填 chatid）
+client.SendMessageTo("userid", wecomaibot.ChatTypeSingle, map[string]any{
+    "msgtype":  "markdown",
+    "markdown": map[string]any{"content": "单聊消息"},
+})
 ```
+
+### `UploadMedia` 使用示例
+
+分片上传临时素材，返回的 `media_id` 有效期 3 天，可用于主动推送 image/voice/video/file 消息。
+内部自动完成 init/chunk/finish 三步串联。
+
+```go
+data, _ := os.ReadFile("report.pdf")
+mediaID, err := client.UploadMedia(wecomaibot.MediaTypeFile, "report.pdf", data)
+if err != nil {
+    log.Printf("上传失败: %v", err)
+    return
+}
+// 用 media_id 主动推送文件消息
+client.SendMessageTo("userid", wecomaibot.ChatTypeSingle, map[string]any{
+    "msgtype": "file",
+    "file":    map[string]any{"media_id": mediaID},
+})
+```
+
+素材类型与大小限制：`MediaTypeImage`（png/jpg/jpeg/gif，≤10MB）、`MediaTypeVoice`（amr，≤2MB）、
+`MediaTypeVideo`（mp4，≤10MB）、`MediaTypeFile`（≤20MB）。分片数上限 100，上传频率 30 次/分、1000 次/时。
 
 ### `DownloadFile` 使用示例
 
@@ -272,9 +310,10 @@ client.OnImage(func(frame *wecomaibot.Frame, msg *wecomaibot.MsgImage) {
 ```go
 wecomaibot.MsgTypeText   // "text"
 wecomaibot.MsgTypeImage  // "image"
-wecomaibot.MsgTypeMixed  // "mixed"
 wecomaibot.MsgTypeVoice  // "voice"
 wecomaibot.MsgTypeFile   // "file"
+wecomaibot.MsgTypeVideo  // "video"
+wecomaibot.MsgTypeMixed  // "mixed"
 ```
 
 ## 事件类型常量
@@ -283,6 +322,7 @@ wecomaibot.MsgTypeFile   // "file"
 wecomaibot.EventTypeEnterChat     // "enter_chat"
 wecomaibot.EventTypeTemplateCard  // "template_card_event"
 wecomaibot.EventTypeFeedback      // "feedback_event"
+wecomaibot.EventTypeDisconnected  // "disconnected_event"
 ```
 
 ## 模板卡片类型常量

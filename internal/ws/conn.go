@@ -238,6 +238,16 @@ func (m *Manager) handleConnClosed(err error) {
 func (m *Manager) handleFrame(frame types.Frame) {
 	switch frame.Cmd {
 	case types.CmdCallback, types.CmdEventCallback:
+		if frame.Cmd == types.CmdEventCallback {
+			if evtType, _, err := types.ParseEventType(frame.Body); err == nil &&
+				evtType == types.EventTypeDisconnected {
+				// 被新连接顶替，标记被动下线，避免后续连接关闭时自动重连与新连接互踢。
+				m.mu.Lock()
+				m.manualClose = true
+				m.mu.Unlock()
+				m.log.Warn("Received disconnected_event: replaced by a new connection, suppressing auto-reconnect")
+			}
+		}
 		if m.OnMessage != nil {
 			m.OnMessage(frame)
 		}

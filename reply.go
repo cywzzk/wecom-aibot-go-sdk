@@ -10,10 +10,13 @@ import (
 	"github.com/cywzzk/wecom-aibot-go-sdk/internal/ws"
 )
 
-// Feedback 反馈信息。msg_feedback_type 为 "8"(正向)/"0"(负向)，from_userid 为用户 ID。
+// Feedback 出方向消息携带的反馈标识。长连接文档中所有出方向消息
+// （markdown/stream/template_card）的 feedback 字段格式为 {"id": "FEEDBACKID"}，
+// id ≤256 字节（utf-8）。用户对该消息反馈时会触发 feedback_event 回调。
+//
+// 注意：入方向 feedback_event 回调的字段（msg_id/rating）见 EventFeedback，二者语义不同。
 type Feedback struct {
-	MsgFeedbackType string `json:"msg_feedback_type"`
-	FromUserID      string `json:"from_userid"`
+	ID string `json:"id"`
 }
 
 // StreamOption 配置流式回复的可选参数。
@@ -145,11 +148,34 @@ func (c *Client) UpdateTemplateCard(frame *Frame, card TemplateCard, userIds []s
 	return err
 }
 
+// ChatType 主动推送消息时的会话类型，对应 aibot_send_msg 的 chat_type 字段。
+type ChatType uint32
+
+const (
+	// ChatTypeCompat 兼容模式（不填/0）：优先按群聊处理。
+	ChatTypeCompat ChatType = 0
+	// ChatTypeSingle 单聊：chatid 填用户 userid。
+	ChatTypeSingle ChatType = 1
+	// ChatTypeGroup 群聊：chatid 填群 chatid。
+	ChatTypeGroup ChatType = 2
+)
+
 // SendMessage 主动向指定会话推送消息。chatID 单聊填用户 userid，群聊填群 chatid。
 // body 为原始消息体（如 {"msgtype":"markdown","markdown":{"content":"..."}}）。
+//
+// 未指定 chat_type（兼容模式）。如需明确单聊/群聊，使用 SendMessageTo。
 func (c *Client) SendMessage(chatID string, body map[string]any) error {
+	return c.SendMessageTo(chatID, ChatTypeCompat, body)
+}
+
+// SendMessageTo 主动推送消息并指定会话类型。chatType 为 ChatTypeSingle/ChatTypeGroup，
+// ChatTypeCompat 时不携带 chat_type 字段（与 SendMessage 行为一致）。
+func (c *Client) SendMessageTo(chatID string, chatType ChatType, body map[string]any) error {
 	reqID := ws.GenerateReqID(types.CmdSendMsg)
 	full := map[string]any{"chatid": chatID}
+	if chatType != ChatTypeCompat {
+		full["chat_type"] = uint32(chatType)
+	}
 	for k, v := range body {
 		full[k] = v
 	}

@@ -31,6 +31,10 @@ func main() {
 	// ===== 文本消息：流式回复 =====
 	client.OnText(func(frame *wecomaibot.Frame, msg *wecomaibot.MsgText) {
 		log.Printf("收到文本消息 [%s]: %s", msg.From.UserID, msg.Content)
+		if frame.Meta != nil {
+			log.Printf("  会话信息: chattype=%s chatid=%s msgid=%s",
+				frame.Meta.ChatType, frame.Meta.ChatID, frame.Meta.MsgID)
+		}
 
 		streamID := wecomaibot.NewStreamID()
 		// 中间内容
@@ -81,6 +85,20 @@ func main() {
 		saveFile(filename, data)
 	})
 
+	// ===== 视频消息：下载并保存（仅单聊） =====
+	client.OnVideo(func(frame *wecomaibot.Frame, msg *wecomaibot.MsgVideo) {
+		log.Printf("收到视频消息: %s", msg.URL)
+		if msg.URL == "" {
+			return
+		}
+		data, filename, err := client.DownloadFile(msg.URL, msg.AesKey)
+		if err != nil {
+			log.Printf("视频下载失败: %v", err)
+			return
+		}
+		saveFile(filename, data)
+	})
+
 	// ===== 图文混排消息 =====
 	client.OnMixed(func(frame *wecomaibot.Frame, msg *wecomaibot.MsgMixed) {
 		log.Printf("收到图文混排消息，包含 %d 个子项", len(msg.MsgItem))
@@ -116,6 +134,11 @@ func main() {
 	// ===== 事件：用户反馈 =====
 	client.OnFeedbackEvent(func(frame *wecomaibot.Frame, evt *wecomaibot.EventFeedback) {
 		log.Printf("收到用户反馈事件: msg_id=%s rating=%d", evt.MsgID, evt.Rating)
+	})
+
+	// ===== 事件：被动下线（被新连接顶替，SDK 已自动抑制重连） =====
+	client.OnDisconnectedEvent(func(frame *wecomaibot.Frame, evt *wecomaibot.EventDisconnected) {
+		log.Println("收到被动下线事件：本连接已被新连接顶替")
 	})
 
 	// ===== 启动（阻塞直到收到中断信号） =====

@@ -9,6 +9,7 @@ const (
 	EventTypeEnterChat    EventType = "enter_chat"
 	EventTypeTemplateCard EventType = "template_card_event"
 	EventTypeFeedback     EventType = "feedback_event"
+	EventTypeDisconnected EventType = "disconnected_event"
 )
 
 // eventEnvelope 是事件回调 body 的外层结构: { msgtype: "event", event: {...} }。
@@ -35,6 +36,12 @@ type EventFeedback struct {
 	EventType EventType `json:"eventtype"`
 	MsgID     string    `json:"msg_id,omitempty"`
 	Rating    int       `json:"rating,omitempty"`
+}
+
+// EventDisconnected 被动下线事件：有新连接建立时，系统给旧连接推送该事件并主动断开。
+// 收到后不应触发自动重连，否则会与新连接互踢。
+type EventDisconnected struct {
+	EventType EventType `json:"eventtype"`
 }
 
 // ParseEventType 从事件回调 body 中提取 eventtype，并返回内层 event 原始 JSON。
