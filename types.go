@@ -1,0 +1,53 @@
+package wecomaibot
+
+import "github.com/cywzzk/wecom-aibot-go-sdk/internal/types"
+
+// 帧与消息类型从内部 types 包重导出，使调用方仅需依赖本包。
+type (
+	Frame          = types.Frame
+	WsFrameHeaders = types.WsFrameHeaders
+
+	MsgType   = types.MsgType
+	From      = types.From
+	MsgText   = types.MsgText
+	MsgImage  = types.MsgImage
+	MsgVoice  = types.MsgVoice
+	MsgFile   = types.MsgFile
+	MsgMixed  = types.MsgMixed
+	MixedItem = types.MixedItem
+
+	EventType         = types.EventType
+	EventEnterChat    = types.EventEnterChat
+	EventTemplateCard = types.EventTemplateCard
+	EventFeedback     = types.EventFeedback
+
+	TemplateCardType = types.TemplateCardType
+	TemplateCard     = types.TemplateCard
+
+	ReplyBody = types.ReplyBody
+)
+
+// 消息类型常量。
+const (
+	MsgTypeText  = types.MsgTypeText
+	MsgTypeImage = types.MsgTypeImage
+	MsgTypeVoice = types.MsgTypeVoice
+	MsgTypeFile  = types.MsgTypeFile
+	MsgTypeMixed = types.MsgTypeMixed
+)
+
+// 事件类型常量。
+const (
+	EventTypeEnterChat    = types.EventTypeEnterChat
+	EventTypeTemplateCard = types.EventTypeTemplateCard
+	EventTypeFeedback     = types.EventTypeFeedback
+)
+
+// 模板卡片类型常量。
+const (
+	CardTextNotice          = types.CardTextNotice
+	CardNewsNotice          = types.CardNewsNotice
+	CardButtonInteraction   = types.CardButtonInteraction
+	CardVoteInteraction     = types.CardVoteInteraction
+	CardMultipleInteraction = types.CardMultipleInteraction
+)
