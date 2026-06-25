@@ -46,6 +46,8 @@ type msgBody struct {
 	File    json.RawMessage `json:"file"`
 	Video   json.RawMessage `json:"video"`
 	Mixed   json.RawMessage `json:"mixed"`
+	// Quote 引用内容，与 text/image 等字段同级，仅用户引用消息时存在。
+	Quote *types.Quote `json:"quote"`
 }
 
 // parseMeta 从回调 body 顶层解析公共元信息，挂到 frame.Meta 上。
@@ -62,6 +64,9 @@ func (d *Dispatcher) Dispatch(frame types.Frame) {
 		d.log.Warn("Received invalid message format: empty body")
 		return
 	}
+
+	// 打印原始回调 body，便于排查协议字段（如 quote 引用内容）。
+	d.log.Debug("Received callback raw body: " + string(frame.Body))
 
 	parseMeta(&frame)
 
@@ -90,37 +95,37 @@ func (d *Dispatcher) dispatchMessage(frame types.Frame) {
 	switch body.MsgType {
 	case types.MsgTypeText:
 		if d.H.OnText != nil {
-			msg := &types.MsgText{From: body.From}
+			msg := &types.MsgText{From: body.From, Quote: body.Quote}
 			_ = json.Unmarshal(body.Text, msg)
 			d.H.OnText(frame, msg)
 		}
 	case types.MsgTypeImage:
 		if d.H.OnImage != nil {
-			msg := &types.MsgImage{From: body.From}
+			msg := &types.MsgImage{From: body.From, Quote: body.Quote}
 			_ = json.Unmarshal(body.Image, msg)
 			d.H.OnImage(frame, msg)
 		}
 	case types.MsgTypeVoice:
 		if d.H.OnVoice != nil {
-			msg := &types.MsgVoice{From: body.From}
+			msg := &types.MsgVoice{From: body.From, Quote: body.Quote}
 			_ = json.Unmarshal(body.Voice, msg)
 			d.H.OnVoice(frame, msg)
 		}
 	case types.MsgTypeFile:
 		if d.H.OnFile != nil {
-			msg := &types.MsgFile{From: body.From}
+			msg := &types.MsgFile{From: body.From, Quote: body.Quote}
 			_ = json.Unmarshal(body.File, msg)
 			d.H.OnFile(frame, msg)
 		}
 	case types.MsgTypeVideo:
 		if d.H.OnVideo != nil {
-			msg := &types.MsgVideo{From: body.From}
+			msg := &types.MsgVideo{From: body.From, Quote: body.Quote}
 			_ = json.Unmarshal(body.Video, msg)
 			d.H.OnVideo(frame, msg)
 		}
 	case types.MsgTypeMixed:
 		if d.H.OnMixed != nil {
-			msg := &types.MsgMixed{From: body.From}
+			msg := &types.MsgMixed{From: body.From, Quote: body.Quote}
 			_ = json.Unmarshal(body.Mixed, msg)
 			d.H.OnMixed(frame, msg)
 		}

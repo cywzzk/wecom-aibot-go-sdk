@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
 
@@ -34,6 +35,28 @@ func main() {
 		if frame.Meta != nil {
 			log.Printf("  会话信息: chattype=%s chatid=%s msgid=%s",
 				frame.Meta.ChatType, frame.Meta.ChatID, frame.Meta.MsgID)
+		}
+
+		// 区分「直接提问」与「引用消息提问」：msg.Quote 为 nil 即直接提问。
+		if msg.Quote == nil {
+			log.Printf("  类型: 用户直接提问")
+		} else {
+			log.Printf("  类型: 用户引用消息提问 (引用消息 msgtype=%s)", msg.Quote.MsgType)
+			if msg.Quote.MsgType == wecomaibot.MsgTypeText && msg.Quote.Text != nil {
+				log.Printf("  被引用文本: %s", msg.Quote.Text.Content)
+			}
+			// 注意：quote 中不含被引用消息的 msgid/发送者，
+			// 若需判断引用的是否为机器人自己的回复，需在应用层与已发回复内容比对。
+		}
+
+		// 发送「卡片」可收到一张按钮交互模板卡片，用于验证选项点击回调。
+		if strings.TrimSpace(msg.Content) == "卡片" {
+			if err := client.ReplyTemplateCard(frame, buildButtonCard(), nil); err != nil {
+				log.Printf("模板卡片回复失败: %v", err)
+			} else {
+				log.Println("已发送模板卡片，请点击卡片中的按钮")
+			}
+			return
 		}
 
 		streamID := wecomaibot.NewStreamID()
@@ -128,7 +151,13 @@ func main() {
 
 	// ===== 事件：模板卡片点击 =====
 	client.OnTemplateCardEvent(func(frame *wecomaibot.Frame, evt *wecomaibot.EventTemplateCard) {
-		log.Printf("收到模板卡片事件: %s", evt.EventKey)
+		log.Printf("收到模板卡片事件: event_key=%s task_id=%s card_type=%s",
+			evt.TemplateCardEvent.EventKey, evt.TemplateCardEvent.TaskID, evt.TemplateCardEvent.CardType)
+		// 用户点击选项后，更新卡片以回显被点击的 event_key，验证点击链路。
+		// 更新卡片需透传原 task_id，且保持 card_type 与原卡片一致，否则触发 40058。
+		if err := client.UpdateTemplateCard(frame, buildResultCard(evt.TemplateCardEvent.EventKey, evt.TemplateCardEvent.TaskID), nil); err != nil {
+			log.Printf("模板卡片更新失败: %v", err)
+		}
 	})
 
 	// ===== 事件：用户反馈 =====
@@ -163,4 +192,37 @@ func saveFile(filename string, data []byte) {
 		return
 	}
 	log.Printf("文件已保存到: %s (%d bytes)", path, len(data))
+}
+
+// buildButtonCard 构造一张按钮交互卡片，含两个可点击选项。
+// task_id 用于标识本张卡片，点击事件与后续 UpdateTemplateCard 都需与之一致。
+func buildButtonCard() wecomaibot.TemplateCard {
+	return wecomaibot.TemplateCard{
+		"card_type": string(wecomaibot.CardButtonInteraction),
+		"main_title": map[string]any{
+			"title": "请选择一个选项",
+			"desc":  "点击下方按钮以验证选项点击回调",
+		},
+		"task_id": "demo_task_" + time.Now().Format("150405"),
+		"button_list": []map[string]any{
+			{"text": "选项 A", "style": 1, "key": "option_a"},
+			{"text": "选项 B", "style": 2, "key": "option_b"},
+		},
+	}
+}
+
+// buildResultCard 构造点击后的回显卡片，展示用户点击的 event_key。
+// 更新卡片必须透传原 task_id，且 card_type 需与原卡片一致（button_interaction）。
+func buildResultCard(eventKey, taskID string) wecomaibot.TemplateCard {
+	return wecomaibot.TemplateCard{
+		"card_type": string(wecomaibot.CardButtonInteraction),
+		"main_title": map[string]any{
+			"title": "已收到你的选择",
+			"desc":  "你点击的选项 key 是: " + eventKey,
+		},
+		"task_id": taskID,
+		"button_list": []map[string]any{
+			{"text": "已选择: " + eventKey, "style": 1, "key": eventKey},
+		},
+	}
 }

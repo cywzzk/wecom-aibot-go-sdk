@@ -25,10 +25,14 @@ type EventEnterChat struct {
 }
 
 // EventTemplateCard 模板卡片事件：用户点击模板卡片按钮。
+// event_key/task_id/card_type 嵌套在内层 template_card_event 对象内。
 type EventTemplateCard struct {
-	EventType EventType `json:"eventtype"`
-	EventKey  string    `json:"event_key,omitempty"`
-	TaskID    string    `json:"task_id,omitempty"`
+	EventType         EventType `json:"eventtype"`
+	TemplateCardEvent struct {
+		CardType string `json:"card_type,omitempty"`
+		EventKey string `json:"event_key,omitempty"`
+		TaskID   string `json:"task_id,omitempty"`
+	} `json:"template_card_event"`
 }
 
 // EventFeedback 用户反馈事件：用户对机器人回复进行反馈。

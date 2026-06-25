@@ -135,10 +135,10 @@ func TestDispatchTemplateCardEvent(t *testing.T) {
 	var got *types.EventTemplateCard
 	d.H.OnTemplateCard = func(f types.Frame, e *types.EventTemplateCard) { got = e }
 
-	body := `{"msgtype":"event","event":{"eventtype":"template_card_event","event_key":"k","task_id":"t1"}}`
+	body := `{"msgtype":"event","event":{"eventtype":"template_card_event","template_card_event":{"card_type":"button_interaction","event_key":"k","task_id":"t1"}}}`
 	d.Dispatch(mustFrame(t, types.CmdEventCallback, body))
 
-	if got == nil || got.EventKey != "k" || got.TaskID != "t1" {
+	if got == nil || got.TemplateCardEvent.EventKey != "k" || got.TemplateCardEvent.TaskID != "t1" {
 		t.Fatalf("template_card_event dispatch wrong: %+v", got)
 	}
 }

@@ -17,6 +17,7 @@ type (
 	MsgVideo  = types.MsgVideo
 	MsgMixed  = types.MsgMixed
 	MixedItem = types.MixedItem
+	Quote     = types.Quote
 
 	EventType         = types.EventType
 	EventEnterChat    = types.EventEnterChat

@@ -54,6 +54,12 @@ type Manager struct {
 	processing  map[string]bool
 	pendingAcks map[string]chan *types.Frame
 
+	// 入站消息队列（per 会话键有序消费，解除 recvLoop 与回复 ack 自锁）
+	inboundMu       sync.Mutex
+	inboundQueues   map[string][]types.Frame
+	inboundActive   map[string]bool
+	maxInboundQueue int
+
 	// 心跳生命周期（每次连接重建）
 	heartbeatStop chan struct{}
 
@@ -108,9 +114,12 @@ func NewManager(log logger.Logger, cfg Config) *Manager {
 		maxMissedPong:        2,
 		replyAckTimeout:      5 * time.Second,
 		maxReplyQueueSize:    100,
+		maxInboundQueue:      100,
 		replyQueues:          make(map[string][]*queuedReply),
 		processing:           make(map[string]bool),
 		pendingAcks:          make(map[string]chan *types.Frame),
+		inboundQueues:        make(map[string][]types.Frame),
+		inboundActive:        make(map[string]bool),
 	}
 }
 
@@ -223,6 +232,7 @@ func (m *Manager) handleConnClosed(err error) {
 	m.log.Warn("WebSocket connection closed: " + reason)
 	m.stopHeartbeat()
 	m.clearPendingMessages("WebSocket connection closed (" + reason + ")")
+	m.clearInbound()
 	if m.OnDisconnected != nil {
 		m.OnDisconnected(reason)
 	}
@@ -248,9 +258,7 @@ func (m *Manager) handleFrame(frame types.Frame) {
 				m.log.Warn("Received disconnected_event: replaced by a new connection, suppressing auto-reconnect")
 			}
 		}
-		if m.OnMessage != nil {
-			m.OnMessage(frame)
-		}
+		m.enqueueInbound(frame)
 		return
 	}
 

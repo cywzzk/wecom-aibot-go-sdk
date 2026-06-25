@@ -11,6 +11,10 @@
 # Test binary, built with `go test -c`
 *.test
 
+# go build 产物（与 example 目录同名的无扩展名二进制）
+/basic
+/examples/basic/basic
+
 # Code coverage profiles and other test artifacts
 *.out
 coverage.*
